@@ -1,0 +1,10 @@
+{
+  "extensionName": {
+    "message": "Chinese Dyslexia Reader",
+    "description": "The name of the extension"
+  },
+  "extensionDescription": {
+    "message": "Assistive reader for Chinese text: word segmentation, pinyin, text-to-speech, large text, hover dictionary, and AI simplification.",
+    "description": "The description of the extension"
+  }
+}

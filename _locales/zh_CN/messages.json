@@ -1,0 +1,10 @@
+{
+  "extensionName": {
+    "message": "中文阅读助手",
+    "description": "扩展名称"
+  },
+  "extensionDescription": {
+    "message": "专为中文阅读障碍设计的浏览器辅助工具。词语拆分、拼音标注、逐字朗读、大字模式、悬停释义、AI句式简化。",
+    "description": "扩展描述"
+  }
+}
