@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>中文阅读助手 - 设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="options-container">
+    <h1>中文阅读助手 设置</h1>
+    <p class="subtitle">Chinese Dyslexia Reader Settings</p>
+
+    <form id="settingsForm">
+      <!-- API Settings -->
+      <fieldset>
+        <legend>AI 设置</legend>
+
+        <div class="form-group">
+          <label for="apiKey">OpenAI API Key</label>
+          <input type="password" id="apiKey" placeholder="sk-...">
+          <small>用于拼音标注、悬停解释、句式简化等 AI 功能。</small>
+        </div>
+
+        <div class="form-group">
+          <label for="aiModel">AI 模型</label>
+          <input type="text" id="aiModel" placeholder="gpt-4o-mini">
+          <small>推荐使用 gpt-4o-mini（速度快、成本低）。</small>
+        </div>
+      </fieldset>
+
+      <!-- Voice Settings -->
+      <fieldset>
+        <legend>语音设置</legend>
+
+        <div class="form-group">
+          <label for="ttsRate">朗读速度: <span id="ttsRateDisplay">0.9x</span></label>
+          <input type="range" id="ttsRate" min="0.5" max="2.0" step="0.1" value="0.9">
+        </div>
+
+        <div class="form-group">
+          <label for="voiceSelect">朗读语音</label>
+          <select id="voiceSelect">
+            <option value="">系统默认</option>
+          </select>
+          <small>选择中文语音以获得最佳朗读效果。</small>
+        </div>
+      </fieldset>
+
+      <button type="submit" class="save-btn">保存设置</button>
+      <div id="saveMsg" class="save-msg"></div>
+    </form>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

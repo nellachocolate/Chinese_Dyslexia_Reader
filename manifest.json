@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "中文阅读助手 - Chinese Dyslexia Reader",
+  "version": "1.0.0",
+  "description": "专为中文阅读障碍设计的浏览器辅助工具。逐字朗读、词语拆分、拼音标注、大字模式、句式简化、悬停释义、语音朗读。",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "tts"
+  ],
+  "host_permissions": [
+    "https://api.openai.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["vendor/pinyin-pro.js", "shared.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
+  "options_page": "options.html",
+  "web_accessible_resources": [
+    {
+      "resources": ["vendor/cedict.json", "vendor/zhdict.json"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <div class="popup-header">
+      <div class="popup-title">中文阅读助手</div>
+      <div class="popup-subtitle">Chinese Dyslexia Reader</div>
+    </div>
+
+    <!-- Master toggle -->
+    <div class="toggle-row master-toggle">
+      <label for="pageToggle">在此页面启用</label>
+      <input type="checkbox" id="pageToggle" checked>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Display settings -->
+    <div class="section-label">显示设置</div>
+
+    <div class="toggle-row">
+      <label for="largeTextToggle">大字模式</label>
+      <input type="checkbox" id="largeTextToggle">
+    </div>
+
+    <div class="slider-row">
+      <label for="textScaleSlider">字体大小 <span id="textScaleVal">100%</span></label>
+      <input type="range" id="textScaleSlider" min="80" max="250" step="10" value="100">
+    </div>
+
+    <div class="slider-row">
+      <label for="lineSpacingSlider">行间距 <span id="lineSpacingVal">100%</span></label>
+      <input type="range" id="lineSpacingSlider" min="100" max="300" step="10" value="100">
+    </div>
+
+    <div class="select-row">
+      <label for="contrastSelect">背景色模式</label>
+      <select id="contrastSelect">
+        <option value="none">默认</option>
+        <option value="cream">米黄护眼</option>
+        <option value="blue">浅蓝护眼</option>
+        <option value="green">浅绿护眼</option>
+      </select>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Feature toggles -->
+    <div class="section-label">辅助功能</div>
+
+    <div class="toggle-row">
+      <label for="clickToReadToggle">逐字高亮朗读</label>
+      <input type="checkbox" id="clickToReadToggle">
+    </div>
+
+    <div class="toggle-row">
+      <label for="segmentToggle">词语拆分</label>
+      <input type="checkbox" id="segmentToggle">
+    </div>
+
+    <div class="toggle-row">
+      <label for="pinyinToggle">拼音标注</label>
+      <input type="checkbox" id="pinyinToggle">
+    </div>
+
+    <div class="toggle-row">
+      <label for="hoverToggle">悬停释义</label>
+      <input type="checkbox" id="hoverToggle">
+    </div>
+
+    <div class="toggle-row">
+      <label for="simplifyToggle">AI 简化句式</label>
+      <input type="checkbox" id="simplifyToggle">
+    </div>
+
+    <div class="toggle-row">
+      <label for="fullTTSToggle">语音朗读网页</label>
+      <input type="checkbox" id="fullTTSToggle">
+    </div>
+
+    <hr class="divider">
+
+    <!-- TTS speed -->
+    <div class="slider-row">
+      <label for="ttsRateSlider">朗读速度 <span id="ttsRateVal">0.9x</span></label>
+      <input type="range" id="ttsRateSlider" min="0.5" max="2.0" step="0.1" value="0.9">
+    </div>
+
+    <!-- Status -->
+    <div class="status-msg" id="statusMsg"></div>
+
+    <!-- Settings link -->
+    <button id="openSettings" class="settings-btn">打开设置</button>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
