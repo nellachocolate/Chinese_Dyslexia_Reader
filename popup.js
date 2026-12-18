@@ -16,10 +16,12 @@
   const lineSpacingSlider = document.getElementById("lineSpacingSlider");
   const lineSpacingVal   = document.getElementById("lineSpacingVal");
   const contrastSelect   = document.getElementById("contrastSelect");
+  const lineFocusToggle  = document.getElementById("lineFocusToggle");
   const clickToReadToggle = document.getElementById("clickToReadToggle");
   const segmentToggle    = document.getElementById("segmentToggle");
   const pinyinToggle     = document.getElementById("pinyinToggle");
   const hoverToggle      = document.getElementById("hoverToggle");
+  const evolutionToggle  = document.getElementById("evolutionToggle");
   const simplifyToggle   = document.getElementById("simplifyToggle");
   const fullTTSToggle    = document.getElementById("fullTTSToggle");
   const ttsRateSlider    = document.getElementById("ttsRateSlider");
@@ -37,10 +39,12 @@
   lineSpacingSlider.value = settings.lineSpacing;
   lineSpacingVal.textContent = settings.lineSpacing + "%";
   contrastSelect.value = settings.highContrastMode;
+  lineFocusToggle.checked = settings.lineFocus;
   clickToReadToggle.checked = settings.clickToRead;
   segmentToggle.checked = settings.wordSegmentation;
   pinyinToggle.checked = settings.pinyinAnnotation;
   hoverToggle.checked = settings.hoverExplain;
+  evolutionToggle.checked = settings.charEvolution;
   simplifyToggle.checked = settings.aiSimplify;
   fullTTSToggle.checked = settings.fullPageTTS;
   ttsRateSlider.value = settings.ttsRate;
@@ -82,23 +86,36 @@
 
   textScaleSlider.addEventListener("input", () => {
     textScaleVal.textContent = textScaleSlider.value + "%";
-    save({ textScale: Number(textScaleSlider.value) });
+    save(withLargeTextOverride({ textScale: Number(textScaleSlider.value) }));
   });
 
   lineSpacingSlider.addEventListener("input", () => {
     lineSpacingVal.textContent = lineSpacingSlider.value + "%";
-    save({ lineSpacing: Number(lineSpacingSlider.value) });
+    save(withLargeTextOverride({ lineSpacing: Number(lineSpacingSlider.value) }));
   });
+
+  // If Large Text Mode is on and the user moves a size/spacing slider,
+  // turn Large Text Mode off so the slider values take effect directly.
+  function withLargeTextOverride(update) {
+    if (largeTextToggle.checked) {
+      largeTextToggle.checked = false;
+      update.largeTextMode = false;
+    }
+    return update;
+  }
 
   contrastSelect.addEventListener("change", () => {
     save({ highContrastMode: contrastSelect.value });
   });
+
+  lineFocusToggle.addEventListener("change", () => save({ lineFocus: lineFocusToggle.checked }));
 
   // Feature toggles
   clickToReadToggle.addEventListener("change", () => save({ clickToRead: clickToReadToggle.checked }));
   segmentToggle.addEventListener("change", () => save({ wordSegmentation: segmentToggle.checked }));
   pinyinToggle.addEventListener("change", () => save({ pinyinAnnotation: pinyinToggle.checked }));
   hoverToggle.addEventListener("change", () => save({ hoverExplain: hoverToggle.checked }));
+  evolutionToggle.addEventListener("change", () => save({ charEvolution: evolutionToggle.checked }));
   simplifyToggle.addEventListener("change", () => save({ aiSimplify: simplifyToggle.checked }));
   fullTTSToggle.addEventListener("change", () => save({ fullPageTTS: fullTTSToggle.checked }));
 

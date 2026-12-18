@@ -2,7 +2,7 @@
 
 A browser extension that makes Chinese-language web pages more accessible for readers with dyslexia or other reading difficulties.
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.0.3-blue)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20%7C%20Edge-lightgrey)
@@ -18,7 +18,9 @@ A browser extension that makes Chinese-language web pages more accessible for re
 | 〰️ **Word Segmentation** | Automatically adds spacing between words to make boundaries clear |
 | ㄅ **Pinyin Annotation** | Displays pinyin pronunciation above every Chinese character |
 | 🔠 **Large Text Mode** | Scales body text up to 150% (adjustable) for easier reading |
+| 🔦 **Line Focus** | Dims everything except the line under your pointer, and follows the voice during Click-to-Read |
 | 📖 **Hover Dictionary** | Hover over any word or character for instant Chinese definitions and pinyin |
+| 🏺 **Character Origins** | Hover a pictographic character to see how it evolved, with its oracle-bone form drawn beside the note (24 characters to start) |
 | ✨ **AI Simplification** | Rewrites complex sentences into simpler Chinese (requires your own OpenAI API key) |
 
 ---
@@ -78,9 +80,17 @@ Displays pinyin above every character in a small orange font. Spacing between li
 
 Scales all body text by a configurable percentage (default 150%). Heading and display text is left at its original size. Line spacing scales with text size automatically.
 
+### Line Focus
+
+Turn on 聚焦当前行 and everything except the line under your mouse is dimmed. Move the mouse or scroll and the clear band follows. While Click-to-Read is speaking, the band follows the line being read instead, so your eyes never lose their place. The tinted reading backgrounds still apply underneath.
+
 ### Hover Dictionary
 
 Hover over any Chinese word or character for 300ms to see a tooltip with the word, pinyin, and Chinese definition. The tooltip stays visible while you read it and disappears shortly after your mouse moves away. Hover lookup works across word segmentation boundaries — hovering over part of a segmented word still finds the correct dictionary entry.
+
+### Character Origins
+
+Turn on 字源演变 and hover a single character such as 日, 川 or 山. A card appears with a one- or two-sentence note in plain Chinese on what the character originally depicted, and a drawing of its oracle-bone (甲骨文) form on the right. The starter set covers 24 pictographs: 日 月 山 川 水 火 木 人 口 目 雨 田 牛 羊 鱼 鸟 门 车 手 心 女 子 耳 禾. Entries live in `evolution.js`; add a character by adding an entry with a short `text` and an inline SVG. When the hover dictionary is also on, the card is shown underneath the definition.
 
 ### AI Simplification
 
@@ -110,8 +120,9 @@ The only external network call is to `api.openai.com` when you use the AI simpli
 ```
 ChineseDyslexiaReader/
 ├── manifest.json          # Extension manifest (MV3)
-├── content.js             # Core logic: all 7 features
+├── content.js             # Core logic: all 9 features
 ├── content.css            # Injected styles (pipeline, tooltip, highlight)
+├── evolution.js           # Character-origin notes + hand-drawn oracle-bone SVGs
 ├── shared.js              # Settings helpers (chrome.storage)
 ├── background.js          # Service worker (OpenAI proxy)
 ├── popup.html / popup.js  # Toolbar popup UI

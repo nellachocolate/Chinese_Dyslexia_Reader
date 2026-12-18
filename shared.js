@@ -13,11 +13,13 @@
     wordSegmentation: false,    // 词语拆分断句
     pinyinAnnotation: false,    // 多音字拼音标注
     hoverExplain: false,        // 鼠标悬停解释
+    charEvolution: false,       // 字源演变 (character origin card on hover)
     aiSimplify: false,          // 简化句式替换难词
     fullPageTTS: false,         // 语音朗读整个网页
 
     // Display settings
     largeTextMode: false,       // 大字模式
+    lineFocus: false,           // 聚焦当前行 (dim everything except the current line)
     highContrastMode: "none",   // "none" | "cream" | "blue" | "green" | "dark"
     textScale: 100,             // 80-250%
     lineSpacing: 100,           // 100-300%
@@ -43,7 +45,7 @@
     // Booleans
     for (const key of [
       "clickToRead", "wordSegmentation", "pinyinAnnotation",
-      "hoverExplain", "aiSimplify", "fullPageTTS", "largeTextMode"
+      "hoverExplain", "aiSimplify", "fullPageTTS", "largeTextMode", "lineFocus", "charEvolution"
     ]) {
       if (key in raw) s[key] = Boolean(raw[key]);
     }

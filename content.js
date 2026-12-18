@@ -9,6 +9,8 @@
    5. 简化句式替换难词  (AI text simplification)
    6. 鼠标悬停解释     (Hover word explanation)
    7. 语音朗读整个网页  (Full page TTS)
+   8. 聚焦当前行       (Line focus: dims everything except the current line)
+   9. 字源演变         (Character origin card on hover, see evolution.js)
    ================================================================ */
 
 (function () {
@@ -27,6 +29,9 @@
   const CHINESE_CHAR_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
   const CHINESE_PUNCT_RE = /[。！？，、；：""''（）【】《》「」『』—…·\u3000]/;
   const SENTENCE_END_RE = /[。！？\n]/;
+  // Pictograph origin data from evolution.js (loaded before this script)
+  const EVOLUTION = globalThis.CDR_EVOLUTION || {};
+
   const SKIP_TAGS = new Set([
     "SCRIPT", "STYLE", "NOSCRIPT", "IFRAME", "OBJECT", "EMBED",
     "SVG", "CANVAS", "VIDEO", "AUDIO", "CODE", "PRE", "TEXTAREA", "INPUT",
@@ -39,8 +44,17 @@
 
     // Click-to-read (overlay-based, non-destructive)
     readingOverlays: [],       // array of overlay divs
+    readingCharData: null,     // [{ char, overlay, range }] for live scroll-sync
+    readingReflowRaf: 0,       // rAF handle for debounced scroll/resize updates
     readingId: 0,              // incremented to cancel stale readings
     readingActive: false,      // true while a read-aloud is in progress
+    readingFocusIdx: -1,       // charData index of the token being spoken (line focus follows it)
+
+    // Line focus (聚焦当前行)
+    lastMouseX: -1,            // last pointer position over the page, viewport coords
+    lastMouseY: -1,
+    focusRaf: 0,               // rAF handle for debounced band updates
+    focusVisible: false,
 
     // Hover explain
     hoverTimer: null,
@@ -88,10 +102,10 @@
   tooltip.className = "cdr-tooltip cdr-hidden";
   root.appendChild(tooltip);
 
-  // -- Focus layer for sentence highlighting --
-  const focusLayer = document.createElement("div");
-  focusLayer.className = "cdr-focus-layer cdr-hidden";
-  root.appendChild(focusLayer);
+  // -- Line-focus band: everything outside it is dimmed by its box-shadow --
+  const focusBand = document.createElement("div");
+  focusBand.className = "cdr-focus-band cdr-hidden";
+  root.appendChild(focusBand);
 
   // -- Simplify button --
   const simplifyBtn = document.createElement("button");
@@ -222,6 +236,13 @@
     }
     applyReadability(textScale, lineSpacing);
 
+    // Line focus: dim everything except the current line
+    if (s.lineFocus) {
+      scheduleFocusUpdate();
+    } else {
+      hideFocusBand();
+    }
+
     // Unified word pipeline (segmentation + pinyin + hover all share this)
     // Must rebuild if pinyin toggle changed (DOM structure differs with/without <rt>)
     if (needsPipeline()) {
@@ -237,8 +258,8 @@
       disablePipeline();
     }
 
-    // Hide tooltip when hover is toggled off
-    if (!s.hoverExplain) {
+    // Hide tooltip when both hover features are off
+    if (!s.hoverExplain && !s.charEvolution) {
       hideTooltip();
     }
 
@@ -268,7 +289,7 @@
     ++state.readingId;
     window.speechSynthesis.cancel();
     clearReadingOverlays();
-    focusLayer.classList.add("cdr-hidden");
+    hideFocusBand();
     ttsBar.classList.add("cdr-hidden");
   }
 
@@ -300,6 +321,14 @@
 
     // Escape to close everything
     document.addEventListener("keydown", onKeyDown, true);
+
+    // Keep click-to-read highlight aligned with the text while the page moves
+    window.addEventListener("scroll", scheduleReadingOverlayUpdate, true);
+    window.addEventListener("resize", scheduleReadingOverlayUpdate, true);
+
+    // Keep the line-focus band on the right line while the page moves
+    window.addEventListener("scroll", scheduleFocusUpdate, true);
+    window.addEventListener("resize", scheduleFocusUpdate, true);
 
     // Settings changes
     chrome.storage.onChanged.addListener(onStorageChanged);
@@ -360,60 +389,123 @@
       return;
     }
 
-    let charIdx = 0;
+    // Tokenize text into speech units:
+    //   - each Chinese character = one zh-CN token
+    //   - runs of English letters (with interior hyphens/apostrophes) = one en-US token
+    //   - runs of digits (with interior . or ,) = one zh-CN token (read in Chinese)
+    //   - everything else = skip token (highlighted briefly, not spoken)
+    const tokens = tokenizeForSpeech(text);
+    if (!tokens.length) {
+      clearReadingOverlays();
+      state.readingActive = false;
+      return;
+    }
+
+    let tokenIdx = 0;
 
     function readNext() {
       // Check if this reading was cancelled
       if (thisReadingId !== state.readingId) return;
 
-      if (charIdx >= charData.length) {
+      if (tokenIdx >= tokens.length) {
         clearReadingOverlays();
         state.readingActive = false;
         return;
       }
 
-      // Update highlights: dim all, light up current
+      const token = tokens[tokenIdx];
+
+      // Update highlights: dim all, light up every char in the current token
       charData.forEach((cd, i) => {
         if (cd.overlay) {
-          cd.overlay.className = i === charIdx
+          cd.overlay.className = (i >= token.start && i <= token.end)
             ? "cdr-char-overlay cdr-char-active"
             : "cdr-char-overlay";
         }
       });
 
-      const ch = charData[charIdx].char;
+      // Line focus follows the token being spoken
+      state.readingFocusIdx = token.start;
+      scheduleFocusUpdate();
 
-      // Speak Chinese characters; skip punctuation/spaces quickly
-      if (CHINESE_CHAR_RE.test(ch)) {
-        const utter = new SpeechSynthesisUtterance(ch);
-        utter.lang = "zh-CN";
-        // Read rate fresh from state.settings so slider changes apply immediately
-        utter.rate = state.settings.ttsRate;
-        const voice = pickChineseVoice(state.settings.ttsVoice);
-        if (voice) utter.voice = voice;
-
-        utter.onend = () => {
-          charIdx++;
-          readNext();
-        };
-        utter.onerror = () => {
-          charIdx++;
-          readNext();
-        };
-
-        window.speechSynthesis.speak(utter);
-      } else {
+      if (!token.speak) {
         setTimeout(() => {
-          charIdx++;
+          tokenIdx++;
           readNext();
-        }, 120);
+        }, 80);
+        return;
       }
+
+      const utter = new SpeechSynthesisUtterance(token.text);
+      utter.lang = token.lang;
+      // Read rate fresh from state.settings so slider changes apply immediately
+      utter.rate = state.settings.ttsRate;
+
+      const voice = token.lang === "zh-CN"
+        ? pickChineseVoice(state.settings.ttsVoice)
+        : pickEnglishVoice();
+      if (voice) utter.voice = voice;
+
+      utter.onend = () => {
+        tokenIdx++;
+        readNext();
+      };
+      utter.onerror = () => {
+        tokenIdx++;
+        readNext();
+      };
+
+      window.speechSynthesis.speak(utter);
     }
 
     readNext();
   }
 
-  /** Create absolutely-positioned overlay divs for each character in the range. */
+  /** Split sentence text into speech tokens covering Chinese, English, and numbers. */
+  function tokenizeForSpeech(text) {
+    const tokens = [];
+    const EN_WORD_RE = /^[A-Za-z]+(?:['\u2019\-][A-Za-z]+)*/;
+    const NUM_RE = /^\d+(?:[.,]\d+)*/;
+
+    let i = 0;
+    while (i < text.length) {
+      const ch = text[i];
+
+      if (CHINESE_CHAR_RE.test(ch)) {
+        tokens.push({ start: i, end: i, text: ch, lang: "zh-CN", speak: true });
+        i++;
+        continue;
+      }
+
+      // English word (letters, with optional interior hyphens/apostrophes)
+      const wordMatch = text.slice(i).match(EN_WORD_RE);
+      if (wordMatch) {
+        const w = wordMatch[0];
+        tokens.push({ start: i, end: i + w.length - 1, text: w, lang: "en-US", speak: true });
+        i += w.length;
+        continue;
+      }
+
+      // Number (digits, with optional . or , separators) — read in Chinese
+      const numMatch = text.slice(i).match(NUM_RE);
+      if (numMatch) {
+        const n = numMatch[0];
+        tokens.push({ start: i, end: i + n.length - 1, text: n, lang: "zh-CN", speak: true });
+        i += n.length;
+        continue;
+      }
+
+      // Punctuation / whitespace / anything else: skip, but still advance the highlight
+      tokens.push({ start: i, end: i, text: ch, speak: false });
+      i++;
+    }
+
+    return tokens;
+  }
+
+  /** Create viewport-positioned overlay divs for each character in the range.
+   *  Overlays live inside the position:fixed #cdr-root, so we use raw
+   *  rect.left/top (NOT window.scrollX/Y) and recompute on scroll/resize. */
   function buildCharOverlays(sentenceRange, text) {
     const charData = [];
     const textNode = sentenceRange.startContainer;
@@ -433,22 +525,53 @@
           const rect = rects[0];
           const overlay = document.createElement("div");
           overlay.className = "cdr-char-overlay";
-          overlay.style.left = (rect.left + window.scrollX) + "px";
-          overlay.style.top = (rect.top + window.scrollY) + "px";
+          overlay.style.left = rect.left + "px";
+          overlay.style.top = rect.top + "px";
           overlay.style.width = rect.width + "px";
           overlay.style.height = rect.height + "px";
           root.appendChild(overlay);
           state.readingOverlays.push(overlay);
-          charData.push({ char: ch, overlay });
+          charData.push({ char: ch, overlay, range: charRange });
         } else {
-          charData.push({ char: ch, overlay: null });
+          charData.push({ char: ch, overlay: null, range: charRange });
         }
       } catch (e) {
-        charData.push({ char: ch, overlay: null });
+        charData.push({ char: ch, overlay: null, range: null });
       }
     }
 
+    state.readingCharData = charData;
     return charData;
+  }
+
+  /** Recompute overlay positions from the stored Ranges. Runs on scroll/resize
+   *  so the highlight follows the text as the page moves or reflows. */
+  function updateReadingOverlayPositions() {
+    if (!state.readingActive || !state.readingCharData) return;
+    for (const cd of state.readingCharData) {
+      if (!cd.overlay || !cd.range) continue;
+      try {
+        const rects = cd.range.getClientRects();
+        if (rects.length > 0) {
+          const rect = rects[0];
+          cd.overlay.style.left = rect.left + "px";
+          cd.overlay.style.top = rect.top + "px";
+          cd.overlay.style.width = rect.width + "px";
+          cd.overlay.style.height = rect.height + "px";
+          cd.overlay.style.display = "";
+        } else {
+          cd.overlay.style.display = "none";
+        }
+      } catch (e) { /* range detached */ }
+    }
+  }
+
+  function scheduleReadingOverlayUpdate() {
+    if (!state.readingActive || state.readingReflowRaf) return;
+    state.readingReflowRaf = requestAnimationFrame(() => {
+      state.readingReflowRaf = 0;
+      updateReadingOverlayPositions();
+    });
   }
 
   /** Remove all overlay divs. Safe to call at any time. */
@@ -457,7 +580,111 @@
       if (el.parentNode) el.parentNode.removeChild(el);
     }
     state.readingOverlays = [];
+    state.readingCharData = null;
     state.readingActive = false;
+    if (state.readingReflowRaf) {
+      cancelAnimationFrame(state.readingReflowRaf);
+      state.readingReflowRaf = 0;
+    }
+    state.readingFocusIdx = -1;
+    scheduleFocusUpdate(); // hand the focus band back to the pointer
+  }
+
+  // ========== FEATURE 8: Line Focus (聚焦当前行) ==========
+  // A single fixed div whose oversized box-shadow dims everything outside it.
+  // Idle: the clear band follows the text line under the pointer.
+  // During click-to-read: it follows the line being spoken instead.
+
+  function scheduleFocusUpdate() {
+    if (state.focusRaf) return;
+    state.focusRaf = requestAnimationFrame(() => {
+      state.focusRaf = 0;
+      updateFocusBand();
+    });
+  }
+
+  function updateFocusBand() {
+    if (!state.pageEnabled || !state.settings || !state.settings.lineFocus) {
+      hideFocusBand();
+      return;
+    }
+
+    // While reading aloud, follow the character being spoken
+    if (state.readingActive && state.readingCharData && state.readingFocusIdx >= 0) {
+      const cd = state.readingCharData[state.readingFocusIdx];
+      if (cd && cd.range) {
+        const rect = firstRect(cd.range);
+        if (rect) { setFocusBand(rect); return; }
+      }
+    }
+
+    // Otherwise follow the text line under the pointer
+    if (state.lastMouseX < 0) return; // no pointer position yet; keep whatever is shown
+    const rect = lineRectAtPoint(state.lastMouseX, state.lastMouseY);
+    if (rect) setFocusBand(rect);
+  }
+
+  /** Line box of the text character under (x, y); null when the pointer is
+   *  not over page text, so the band simply stays where it was. */
+  function lineRectAtPoint(x, y) {
+    const pos = getCaretPositionFromPoint(x, y);
+    if (!pos || !pos.node || pos.node.nodeType !== Node.TEXT_NODE) return null;
+    if (isInsideExtUI(pos.node.parentElement)) return null;
+    const text = pos.node.textContent;
+    if (!text || !text.trim()) return null;
+    try {
+      const off = Math.max(0, Math.min(pos.offset, text.length - 1));
+      const r = document.createRange();
+      r.setStart(pos.node, off);
+      r.setEnd(pos.node, off + 1);
+      const rect = firstRect(r);
+      if (!rect) return null;
+      // The caret snaps to the nearest text; ignore hits more than a line away
+      const tolerance = Math.max(rect.height, 16);
+      if (y < rect.top - tolerance || y > rect.bottom + tolerance) return null;
+      return rect;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function firstRect(range) {
+    try {
+      const rects = range.getClientRects();
+      return rects.length ? rects[0] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setFocusBand(rect) {
+    const h = Math.max(1, rect.height);
+    // Headroom for pinyin above the characters when annotation is on
+    const padTop = state.settings.pinyinAnnotation ? h * 0.7 + 4 : 4;
+    let top = rect.top - padTop;
+    let bottom = rect.bottom + 4;
+    const minHeight = 22;
+    if (bottom - top < minHeight) {
+      const extra = (minHeight - (bottom - top)) / 2;
+      top -= extra;
+      bottom += extra;
+    }
+    focusBand.style.top = top + "px";
+    focusBand.style.height = (bottom - top) + "px";
+    if (!state.focusVisible) {
+      focusBand.classList.remove("cdr-hidden");
+      state.focusVisible = true;
+    }
+  }
+
+  function hideFocusBand() {
+    if (state.focusRaf) {
+      cancelAnimationFrame(state.focusRaf);
+      state.focusRaf = 0;
+    }
+    if (!state.focusVisible) return;
+    focusBand.classList.add("cdr-hidden");
+    state.focusVisible = false;
   }
 
   // ========== UNIFIED WORD PIPELINE ==========
@@ -986,7 +1213,14 @@
   // Uses zhDict (Chinese) first, CC-CEDICT (English) as fallback, OpenAI last.
 
   function onMouseMove(e) {
-    if (!state.pageEnabled || !state.settings.hoverExplain) return;
+    // Line focus tracks the pointer even when hover-explain is off
+    state.lastMouseX = e.clientX;
+    state.lastMouseY = e.clientY;
+    if (state.pageEnabled && state.settings.lineFocus && !state.readingActive) {
+      scheduleFocusUpdate();
+    }
+
+    if (!state.pageEnabled || (!state.settings.hoverExplain && !state.settings.charEvolution)) return;
 
     // If mouse is over the tooltip itself, keep it visible
     if (tooltip.contains(e.target)) {
@@ -1005,68 +1239,60 @@
 
     state.hoverTimer = setTimeout(async () => {
       if (token !== state.hoverToken) return;
+      const wantDict = state.settings.hoverExplain;
+      const wantEvo = state.settings.charEvolution;
 
-      // Try pipeline-based lookup first (uses original text for cross-boundary matching)
-      const wordSpan = e.target.closest ? e.target.closest(".cdr-word") : null;
-      const wordContainer = e.target.closest ? e.target.closest(".cdr-word-container") : null;
-
-      if (wordSpan && wordContainer && wordContainer.dataset.originalText) {
-        // Find which character in the original text the user is hovering over
-        const originalText = wordContainer.dataset.originalText;
-        const hoveredChar = getHoveredCharFromWordSpan(wordSpan, wordContainer, e.target);
-
-        if (hoveredChar >= 0) {
-          // Look up in original text context (finds words across seg boundaries)
-          const entry = lookupWord(originalText, hoveredChar);
-          if (entry) {
-            if (token !== state.hoverToken) return;
-            clearTimeout(state.tooltipDismissTimer);
-            showTooltip(e.clientX, e.clientY, entry);
-            return;
-          }
-        }
-
-        // Fallback: try the segmented word itself
-        if (wordSpan.dataset.word) {
-          const entry = lookupWordDirect(wordSpan.dataset.word);
-          if (entry) {
-            clearTimeout(state.tooltipDismissTimer);
-            showTooltip(e.clientX, e.clientY, entry);
-            return;
-          }
-        }
-      }
-
-      // Fallback: caret-based lookup for non-pipeline text
+      // The single character under the pointer: drives the origin card and
+      // the caret-based dictionary fallback
+      let caretText = "";
+      let caretOffset = -1;
+      let hoveredChar = "";
       const pos = getCaretPositionFromPoint(e.clientX, e.clientY);
-      if (!pos || !pos.node || pos.node.nodeType !== Node.TEXT_NODE) {
-        return; // dismiss timer will handle hiding
+      if (pos && pos.node && pos.node.nodeType === Node.TEXT_NODE && !isInsideExtUI(pos.node.parentElement)) {
+        caretText = pos.node.textContent || "";
+        // The caret only tells us the nearest boundary; pick the glyph box that
+        // actually contains the pointer so the right half of 日 is not read as 月
+        const idx = charIndexAtPoint(pos.node, pos.offset, e.clientX, e.clientY);
+        if (idx >= 0 && CHINESE_CHAR_RE.test(caretText[idx])) {
+          caretOffset = idx;
+          hoveredChar = caretText[idx];
+        }
       }
 
-      const text = pos.node.textContent;
-      const offset = pos.offset;
-      if (!text || offset < 0 || offset >= text.length) return;
+      // Dictionary entry: pipeline word spans first (original text, so words
+      // are found across segmentation boundaries), then the caret text
+      let entry = null;
+      const wordSpan = e.target.closest ? e.target.closest(".cdr-word") : null;
+      if (wantDict) {
+        const wordContainer = e.target.closest ? e.target.closest(".cdr-word-container") : null;
+        if (wordSpan && wordContainer && wordContainer.dataset.originalText) {
+          const originalText = wordContainer.dataset.originalText;
+          const idx = getHoveredCharFromWordSpan(wordSpan, wordContainer, e.target);
+          if (idx >= 0) entry = lookupWord(originalText, idx);
+          if (!entry && wordSpan.dataset.word) entry = lookupWordDirect(wordSpan.dataset.word);
+        }
+        if (!entry && hoveredChar) entry = lookupWord(caretText, caretOffset);
+      }
 
-      const ch = text[offset];
-      if (!CHINESE_CHAR_RE.test(ch)) return;
+      // Character origin card (pictographs only)
+      const evo = (wantEvo && hoveredChar && EVOLUTION[hoveredChar]) || null;
 
-      const entry = lookupWord(text, offset);
-      if (entry) {
-        if (token !== state.hoverToken) return;
+      if (token !== state.hoverToken) return;
+      if (entry || evo) {
         clearTimeout(state.tooltipDismissTimer);
-        showTooltip(e.clientX, e.clientY, entry);
+        showTooltip(e.clientX, e.clientY, entry, evo, hoveredChar);
         return;
       }
 
-      // If no local match and we have an API key, try OpenAI
-      if (state.settings.openAiApiKey) {
-        const word = wordSpan ? wordSpan.dataset.word : text.slice(offset, offset + 2);
+      // No local match: ask OpenAI if the user has a key (dictionary only)
+      if (wantDict && hoveredChar && state.settings.openAiApiKey) {
+        const word = (wordSpan && wordSpan.dataset.word) ? wordSpan.dataset.word : caretText.slice(caretOffset, caretOffset + 2);
         if (!word || !CHINESE_CHAR_RE.test(word)) return;
         try {
           const resp = await chrome.runtime.sendMessage({
             type: "explain-word-zh",
             word: word,
-            context: text.slice(Math.max(0, offset - 20), offset + 20),
+            context: caretText.slice(Math.max(0, caretOffset - 20), caretOffset + 20),
           });
           if (token !== state.hoverToken) return;
           if (resp && resp.ok && resp.definition) {
@@ -1076,11 +1302,31 @@
               pinyin: resp.pinyin || "",
               definition: resp.definition,
               lang: "zh",
-            });
+            }, null, hoveredChar);
           }
         } catch (err) { /* silently fail */ }
       }
     }, 300);
+  }
+
+  /**
+   * A caret position names the boundary nearest to the pointer, not the
+   * character under it. Check the glyph boxes on both sides of that boundary
+   * and return the index of the one containing (x, y), or -1 if neither does.
+   */
+  function charIndexAtPoint(node, offset, x, y) {
+    const len = node.textContent.length;
+    for (const i of [offset, offset - 1]) {
+      if (i < 0 || i >= len) continue;
+      try {
+        const r = document.createRange();
+        r.setStart(node, i);
+        r.setEnd(node, i + 1);
+        const rect = r.getClientRects()[0];
+        if (rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return i;
+      } catch (e) { /* ignore */ }
+    }
+    return -1;
   }
 
   /**
@@ -1137,14 +1383,28 @@
     return null;
   }
 
-  function showTooltip(x, y, entry) {
-    let html = `<div class="cdr-tip-word">${escapeHtml(entry.word)}</div>`;
-    if (entry.pinyin) {
-      html += `<div class="cdr-tip-pinyin">${escapeHtml(entry.pinyin)}</div>`;
+  function showTooltip(x, y, entry, evo, ch) {
+    let html = "";
+    if (entry) {
+      html += `<div class="cdr-tip-word">${escapeHtml(entry.word)}</div>`;
+      if (entry.pinyin) {
+        html += `<div class="cdr-tip-pinyin">${escapeHtml(entry.pinyin)}</div>`;
+      }
+      html += `<div class="cdr-tip-explain">${escapeHtml(entry.definition)}</div>`;
+      if (entry.lang === "en") {
+        html += `<div class="cdr-tip-lang">English</div>`;
+      }
     }
-    html += `<div class="cdr-tip-explain">${escapeHtml(entry.definition)}</div>`;
-    if (entry.lang === "en") {
-      html += `<div class="cdr-tip-lang">English</div>`;
+    if (evo) {
+      // Description on the left, the original (oracle-bone) form on the right.
+      // The SVG comes from our own evolution.js, never from page content.
+      html += `<div class="cdr-evo${entry ? " cdr-evo-after" : ""}">` +
+        `<div class="cdr-evo-text">` +
+          `<div class="cdr-evo-title">「${escapeHtml(ch)}」的由来 · ${escapeHtml(evo.meaning || "")}</div>` +
+          `<div class="cdr-evo-desc">${escapeHtml(evo.text)}</div>` +
+        `</div>` +
+        `<div class="cdr-evo-pic">${evo.svg}<div class="cdr-evo-label">${escapeHtml(evo.script || "甲骨文")}</div></div>` +
+      `</div>`;
     }
     tooltip.innerHTML = html;
 
@@ -1396,6 +1656,12 @@
       v.lang.startsWith("zh") || v.lang.startsWith("cmn")
     );
     return zhVoice || null;
+  }
+
+  function pickEnglishVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+    return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
   }
 
   function speakText(text) {

@@ -77,6 +77,60 @@
   font-style: italic;
 }
 
+/* ---------- Character origin card (字源演变) ---------- */
+.cdr-evo {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cdr-evo-after {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eee;
+}
+
+.cdr-evo-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cdr-evo-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #8D6E63;
+  margin-bottom: 4px;
+}
+
+.cdr-evo-desc {
+  font-size: 14px;
+  color: #444;
+  line-height: 1.6;
+}
+
+.cdr-evo-pic {
+  flex: 0 0 auto;
+  width: 76px;
+  text-align: center;
+}
+
+.cdr-evo-pic svg {
+  display: block;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto;
+  padding: 6px;
+  box-sizing: border-box;
+  background: #f7f1e3;
+  border-radius: 8px;
+}
+
+.cdr-evo-label {
+  font-size: 10px;
+  color: #999;
+  margin-top: 3px;
+}
+
 /* ---------- Character reading overlays (non-destructive) ---------- */
 .cdr-char-overlay {
   position: absolute;
@@ -93,15 +147,20 @@
   border-radius: 3px;
 }
 
-/* ---------- Focus layer ---------- */
-.cdr-focus-layer {
+/* ---------- Line focus (聚焦当前行) ---------- */
+/* One fixed element: the band itself stays clear, and its oversized
+   box-shadow dims everything outside it. Sits above the reading overlays
+   but below the tooltip, simplify panel and TTS bar. */
+.cdr-focus-band {
   position: fixed;
-  top: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  top: 0;
+  height: 0;
   pointer-events: none;
-  z-index: 2147483640;
+  z-index: 2147483645;
+  box-shadow: 0 0 0 200vmax rgba(24, 30, 40, 0.45);
+  transition: top 90ms ease-out, height 90ms ease-out;
 }
 
 /* ---------- Unified word pipeline ---------- */
