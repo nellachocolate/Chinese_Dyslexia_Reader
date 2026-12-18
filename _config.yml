@@ -1,0 +1,26 @@
+# Publish the reader guide and policy. The extension source lives on GitHub.
+exclude:
+  - README.md
+  - manifest.json
+  - background.js
+  - content.css
+  - content.js
+  - evolution.js
+  - options.css
+  - options.html
+  - options.js
+  - popup.css
+  - popup.html
+  - popup.js
+  - setup.js
+  - shared.js
+  - vendor/
+  - node_modules/
+  - "store-submission*"
+  - "chrome-store-submission*"
+  - "ChineseDyslexiaReader-*"
+  - "store-screenshots/"
+  - "demo-script.md"
+  - "*.docx"
+  - "*.pdf"
+  - "*.zip"

@@ -1,0 +1,163 @@
+/* Both translations work without scripts, external fonts, or saved preferences. */
+#zh, #zh:target + #en { display: none; }
+#zh:target { display: block; }
+
+:root {
+  color-scheme: light;
+  --ink: #152e37;
+  --muted: #465e62;
+  --green: #17634c;
+  --link: #035b82;
+  --line: #cedcd7;
+  --paper: #fffefa;
+  --body: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --heading: "Iowan Old Style", Georgia, "Songti SC", "SimSun", serif;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: radial-gradient(ellipse 55% 32rem at 85% 0, #e0f3ec, transparent), var(--paper);
+  font: 1.125rem/1.7 var(--body);
+  overflow-wrap: anywhere;
+}
+body > div { width: min(100% - 3rem, 64rem); margin: auto; }
+:lang(zh-CN) { line-break: strict; }
+a { color: var(--link); text-underline-offset: .2em; }
+a:hover { color: var(--green); text-decoration-thickness: 2px; }
+a:focus-visible { outline: 3px solid #1268ab; outline-offset: 5px; }
+.mast, .brand, nav, footer, .sample-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .7rem 1.5rem;
+}
+.mast, footer {
+  padding-block: 1.35rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.mast { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.brand {
+  color: var(--ink);
+  font-weight: 700;
+  gap: .7rem;
+  font-size: 1.18rem;
+  text-decoration: none;
+}
+.brand img { border-radius: .55rem; }
+.language { font-weight: 650; }
+footer { border-top: 1px solid var(--line); padding-bottom: 2.5rem; }
+footer span { margin-right: auto; }
+
+main { padding-block: clamp(2rem, 5vw, 4rem); }
+h1, h2, dt { line-height: 1.25; text-wrap: balance; }
+h1 {
+  margin: .5rem 0 1rem;
+  font: bold clamp(2.4rem, 5vw, 4rem)/1.09 var(--heading);
+  letter-spacing: -.025em;
+}
+#zh h1 { letter-spacing: .03em; line-height: 1.35; }
+h2 { margin: 2.4rem 0 .85rem; font-size: 1.45rem; }
+p, ul { margin: 0 0 1rem; }
+ul { padding-left: 1.35em; }
+li + li { margin-top: .8em; }
+.eyebrow {
+  font-size: .9rem;
+  font-weight: bold;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--green);
+  margin: 0;
+}
+.date { color: var(--muted); font-size: 1rem; }
+code, kbd { background: #ecf1ef; border-radius: .2rem; padding: .1rem .25rem; }
+.policy, .guide > :not(.intro) { max-width: 44rem; margin-inline: auto; }
+#zh main { line-height: 1.95; }
+#zh .policy, #zh .guide > :not(.intro) { max-width: 40rem; }
+.notice {
+  background: #eef6f0;
+  border-inline-start: .28rem solid #27755d;
+  margin-block: 2rem;
+  border-radius: .2rem .8rem .8rem .2rem;
+  padding: 1.3rem clamp(1rem, 3vw, 1.75rem);
+}
+.notice h2 { margin-top: 0; font-size: 1.24rem; color: var(--green); }
+.notice p:last-child { margin-bottom: 0; }
+
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  align-items: center;
+  gap: clamp(2rem, 6vw, 4.5rem);
+  padding-bottom: clamp(2rem, 5vw, 4rem);
+  border-bottom: 1px solid var(--line);
+}
+.intro p:not(.eyebrow) { max-width: 40ch; }
+.install {
+  display: inline-block;
+  margin-top: .45rem;
+  padding: .75rem 1.2rem;
+  border-radius: .6rem;
+  background: var(--green);
+  font-weight: 650;
+  color: white;
+  text-decoration: none;
+}
+.install:hover { color: white; background: #104834; }
+figure {
+  margin: 0;
+  padding: clamp(1.1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+  background: #fffdf5;
+  box-shadow: 0 12px 32px #21513b0d;
+}
+.sample-head { justify-content: space-between; font-size: .92rem; color: var(--green); }
+.sample {
+  font: 600 clamp(1.5rem, 3.1vw, 2.3rem)/2.3 var(--heading);
+  margin: 1.7rem 0 1.25rem;
+  word-spacing: .14em;
+  text-align: center;
+}
+ruby { white-space: nowrap; }
+rt { color: #914121; font: 500 .48em/1.35 var(--body); }
+mark { background: #ffea9e; color: inherit; padding: .06em; border-radius: .2em; }
+figcaption {
+  border-top: 1px solid var(--line);
+  padding-top: .95rem;
+  color: var(--muted);
+}
+figcaption strong { color: var(--ink); margin-right: .4rem; }
+figcaption span { display: block; }
+.practice {
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  padding: 1rem;
+  background: #fff6d9;
+  border-radius: .5rem;
+  text-align: center;
+}
+dt { font-weight: 700; margin-top: 1.5rem; font-size: 1.2rem; }
+dt span { color: var(--green); font-size: 1rem; display: inline-block; }
+dd { margin: .5rem 0 0; }
+
+@media (max-width: 52rem) {
+  .intro { grid-template-columns: 1fr; }
+  figure { width: min(100%, 30rem); }
+}
+@media (max-width: 38rem) {
+  body { font-size: 1.05rem; }
+  body > div { width: calc(100% - 2rem); }
+  .mast { align-items: flex-start; flex-direction: column; }
+  nav { gap: .5rem 1rem; }
+  .sample { font-size: clamp(1.22rem, 6vw, 1.6rem); word-spacing: 0; }
+  footer span { width: 100%; }
+}
+@media print {
+  body { background: white; font-size: 11pt; }
+  nav, footer, .install { display: none; }
+  .intro { display: block; }
+  h1, h2, dt { break-after: avoid; }
+  .notice, figure { break-inside: avoid; }
+}
